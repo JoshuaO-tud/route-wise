@@ -3,7 +3,7 @@ from django.contrib.gis.geos import LineString, Point, Polygon
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from .models import AvoidanceArea, LightingAsset, StreetSegment
+from .models import AvoidanceArea, FootfallCounter, LightingAsset, StreetSegment
 
 
 class SpatialLayerApiTests(TestCase):
@@ -32,6 +32,82 @@ class SpatialLayerApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.data["features"]), 1)
+
+    def test_public_user_can_list_footfall_counters(self):
+        from .models import FootfallCounter
+
+        FootfallCounter.objects.create(
+            source_id="dcc-footfall-1",
+            name="Central counter",
+            location=Point(-6.257, 53.345, srid=4326),
+            user_type="Pedestrians",
+        )
+
+        response = self.client.get("/api/footfall-counters/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data["features"]), 1)
+
+    def test_staff_user_can_create_retrieve_update_and_delete_footfall_counter(self):
+        user = get_user_model().objects.create_user(
+            username="counter-admin",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_authenticate(user=user)
+        feature = {
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [-6.257, 53.345]},
+            "properties": {
+                "source_id": "dcc-footfall-crud",
+                "name": "CRUD counter",
+                "user_type": "Pedestrians",
+                "source_attributes": {},
+            },
+        }
+
+        created = self.client.post("/api/footfall-counters/", feature, format="json")
+        self.assertEqual(created.status_code, 201)
+        counter_id = created.data["id"]
+
+        retrieved = self.client.get(f"/api/footfall-counters/{counter_id}/")
+        self.assertEqual(retrieved.status_code, 200)
+        self.assertEqual(retrieved.data["properties"]["name"], "CRUD counter")
+
+        updated = self.client.patch(
+            f"/api/footfall-counters/{counter_id}/",
+            {"properties": {"name": "Updated counter"}},
+            format="json",
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.data["properties"]["name"], "Updated counter")
+
+        deleted = self.client.delete(f"/api/footfall-counters/{counter_id}/")
+        self.assertEqual(deleted.status_code, 204)
+        self.assertFalse(FootfallCounter.objects.filter(pk=counter_id).exists())
+
+    def test_route_plan_rejects_out_of_scope_coordinates(self):
+        response = self.client.post(
+            "/api/routes/plan/",
+            {
+                "origin": {"lat": 0, "lon": -6.26},
+                "destination": {"lat": 53.345, "lon": -6.257},
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_route_plan_rejects_malformed_avoidance_geometry(self):
+        response = self.client.post(
+            "/api/routes/plan/",
+            {
+                "origin": {"lat": 53.345, "lon": -6.260},
+                "destination": {"lat": 53.345, "lon": -6.255},
+                "avoid_polygons": [{"type": "Polygon", "coordinates": []}],
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
 
     def test_anonymous_user_cannot_create_lighting_asset(self):
         response = self.client.post(
@@ -131,3 +207,5 @@ class SpatialLayerApiTests(TestCase):
             response.data["mapped_lighting_tag_length_m"]["tagged_lit_m"],
             0,
         )
+
+

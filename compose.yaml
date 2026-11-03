@@ -36,6 +36,7 @@ services:
     command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - ./backend:/app
+      - ./data:/data:ro
     ports:
       - "127.0.0.1:8010:8000"
     environment:
@@ -82,3 +83,5 @@ networks:
     ipam:
       config:
         - subnet: 172.30.55.0/24
+
+

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AvoidanceArea, LightingAsset, StreetSegment, StudyArea
+from .models import AvoidanceArea, FootfallCounter, LightingAsset, StreetSegment, StudyArea
 
 
 @admin.register(StudyArea)
@@ -26,3 +26,9 @@ class AvoidanceAreaAdmin(admin.ModelAdmin):
     list_display = ("name", "category", "created_at")
     search_fields = ("name",)
     list_filter = ("category",)
+
+@admin.register(FootfallCounter)
+class FootfallCounterAdmin(admin.ModelAdmin):
+    list_display = ("source_id", "name", "setup_date", "user_type")
+    search_fields = ("source_id", "name")
+

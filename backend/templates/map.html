@@ -11,21 +11,32 @@
 <body>
   <main class="app-shell">
     <aside class="sidebar" aria-label="RouteWise controls">
-      <header class="brand">
-        <div class="brand-mark" aria-hidden="true">R</div>
-        <div><p class="eyebrow">DUBLIN · ROUTE CONTEXT</p><h1>RouteWise</h1></div>
-      </header>
+      <header class="brand"><div class="brand-mark" aria-hidden="true">R</div><div><p class="eyebrow">DUBLIN · ROUTE CONTEXT</p><h1>RouteWise</h1></div></header>
       <p class="intro">Compare walking routes with the mapped information behind them.</p>
-      <section class="panel" aria-labelledby="layers-heading">
+      <section class="panel route-panel" aria-labelledby="route-heading">
+        <p class="eyebrow">PLAN A JOURNEY</p><h2 id="route-heading">Choose a route</h2>
+        <p class="muted">Select two points on the map after enabling route selection.</p>
+        <button id="set-route-points" class="action-button" type="button">Set route points</button>
+        <p id="route-points-status" class="route-points-status" role="status">No route points selected.</p>
+        <label class="field-label" for="route-mode">Travel mode</label>
+        <select id="route-mode"><option value="walk">Walking</option><option value="drive">Driving</option></select>
+        <label class="option-row"><input id="prefer-lit" type="checkbox"><span>Prefer streets tagged as lit</span></label>
+        <button id="draw-avoid-area" class="secondary-button" type="button">Draw an area to avoid</button>
+        <p class="small-help">Click and drag on the map. A red rectangle previews the area before you release to save it.</p>
+        <button id="find-route" class="action-button" type="button" disabled>Find route</button>
+        <div id="route-results" class="route-results" aria-live="polite"></div>
+      </section>
+      <section class="panel map-data-panel" aria-labelledby="layers-heading">
         <div class="section-heading"><div><p class="eyebrow">MAP DATA</p><h2 id="layers-heading">Explore the area</h2></div><span class="live-dot" aria-hidden="true"></span></div>
         <p class="muted">Turn on a layer to see what has been mapped. Missing data stays visible as a gap.</p>
         <label class="layer-row"><input type="checkbox" data-layer="lighting-assets"><span class="swatch light-swatch"></span><span><strong>Lighting assets</strong><small>Recorded locations</small></span></label>
+        <label class="layer-row"><input type="checkbox" data-layer="footfall-counters"><span class="swatch footfall-swatch"></span><span><strong>Footfall counters</strong><small>Measured at these stations</small></span></label>
         <label class="layer-row"><input type="checkbox" data-layer="street-segments"><span class="swatch street-swatch"></span><span><strong>Street information</strong><small>Path type and lighting tags</small></span></label>
         <label class="layer-row"><input type="checkbox" data-layer="avoidance-areas"><span class="swatch avoid-swatch"></span><span><strong>Avoidance areas</strong><small>Areas marked for exclusion</small></span></label>
         <p id="data-status" class="status" role="status">Loading mapped features…</p>
       </section>
-      <section class="note" aria-label="How to interpret the map"><span class="note-icon" aria-hidden="true">i</span><p><strong>Map context, not a safety rating.</strong><br>Public records can be incomplete or out of date. A mapped light does not confirm it is working.</p></section>
-      <footer>RouteWise Dublin <span>·</span> Student mapping project</footer>
+      <section class="note" aria-label="How to interpret the map"><span class="note-icon" aria-hidden="true">i</span><p><strong>Map context, not a safety rating.</strong><br>Public records can be incomplete or out of date. A mapped light does not confirm it is working. Counter markers show station locations only. DCC data is used under CC BY; street data © OpenStreetMap contributors, ODbL.</p></section>
+      <footer>RouteWise Dublin <span>
     </aside>
     <section class="map-region" aria-label="Interactive map of central Dublin">
       <div id="map" role="application" aria-label="Map. Use the zoom controls to explore."></div>
@@ -37,3 +48,6 @@
   <script src="/static/js/map.js" defer></script>
 </body>
 </html>
+
+
+

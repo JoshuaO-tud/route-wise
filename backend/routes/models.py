@@ -55,3 +55,18 @@ class AvoidanceArea(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class FootfallCounter(models.Model):
+    source_id = models.CharField(max_length=80, unique=True)
+    name = models.CharField(max_length=160)
+    location = models.PointField(srid=4326, spatial_index=True)
+    setup_date = models.DateField(null=True, blank=True)
+    user_type = models.CharField(max_length=80, blank=True)
+    source_attributes = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["name", "source_id"]
+
+    def __str__(self):
+        return self.name
