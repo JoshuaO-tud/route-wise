@@ -1,0 +1,34 @@
+FROM python:3.13-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/usr/lib/python3/dist-packages \
+    DJANGO_SETTINGS_MODULE=config.deployment_settings
+
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+        gdal-bin gdal-data libgeos-c1t64 libproj25 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY backend/requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt gunicorn whitenoise
+
+COPY backend/ /app/
+RUN mkdir -p /data/valhalla
+COPY data/valhalla/Dublin.osm.pbf /data/valhalla/Dublin.osm.pbf
+COPY data/valhalla/dcc-public-lighting.geojson /data/valhalla/dcc-public-lighting.geojson
+COPY data/valhalla/footfall-counter-locations.csv /data/valhalla/footfall-counter-locations.csv
+
+# Collect only public static assets. Build-time settings are placeholders, not runtime credentials.
+RUN SECRET_KEY=build-only-placeholder DEBUG=False \
+    DATABASE_NAME=build DATABASE_USER=build DATABASE_PASSWORD=build \
+    DATABASE_HOST=localhost DATABASE_PORT=5432 \
+    ALLOWED_HOSTS=localhost CSRF_TRUSTED_ORIGINS=https://localhost \
+    python manage.py collectstatic --noinput
+
+    #set the port, start server
+EXPOSE 8000
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--access-logfile", "-"]
+

@@ -1,0 +1,18 @@
+# Never send credentials or Git history to an image build.
+.git
+.env
+.env.*
+!.env.example
+
+# Private working notes and course materials are not runtime image content.
+CA2_*
+PROJECT_PLAN.md
+DATA_SOURCE_AUDIT.md
+docs/
+scripts/
+
+# Python and local tooling output.
+**/__pycache__/
+**/*.py[cod]
+**/.venv/
+**/venv/

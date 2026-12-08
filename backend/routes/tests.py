@@ -167,6 +167,17 @@ class SpatialLayerApiTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
 
+    def test_route_evidence_returns_empty_lighting_records_when_none_are_nearby(self):
+        response = self.client.post(
+            "/api/spatial/route-evidence/",
+            self.route_payload,
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["lighting_assets_within_buffer"], 0)
+        self.assertEqual(response.data["nearby_lighting_assets"], [])
+
     def test_route_evidence_runs_the_three_spatial_queries(self):
         route = LineString(*self.route_coordinates, srid=4326)
         LightingAsset.objects.create(
@@ -202,6 +213,15 @@ class SpatialLayerApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["lighting_assets_within_buffer"], 1)
+        self.assertEqual(
+            response.data["nearby_lighting_assets"],
+            [{
+                "source_id": "near-route",
+                "asset_type": "street_light",
+                "coordinates": [-6.2575, 53.3451],
+                "source_updated": None,
+            }],
+        )
         self.assertEqual(len(response.data["avoidance_intersections"]), 1)
         self.assertGreater(
             response.data["mapped_lighting_tag_length_m"]["tagged_lit_m"],

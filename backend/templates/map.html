@@ -3,51 +3,106 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f3ee">
-  <title>RouteWise Dublin | Route context</title>
+  <meta name="theme-color" content="#102f3a">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/routewise-192.png">
+  <link rel="apple-touch-icon" href="/static/icons/routewise-192.png">
+  <title>RouteWise Dublin | Explore routes</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/app.css?v=phone-panels-3">
 </head>
 <body>
   <main class="app-shell">
-    <aside class="sidebar" aria-label="RouteWise controls">
-      <header class="brand"><div class="brand-mark" aria-hidden="true">R</div><div><p class="eyebrow">DUBLIN · ROUTE CONTEXT</p><h1>RouteWise</h1></div></header>
-      <p class="intro">Compare walking routes with the mapped information behind them.</p>
-      <section class="panel route-panel" aria-labelledby="route-heading">
-        <p class="eyebrow">PLAN A JOURNEY</p><h2 id="route-heading">Choose a route</h2>
-        <p class="muted">Select two points on the map after enabling route selection.</p>
-        <button id="set-route-points" class="action-button" type="button">Set route points</button>
-        <p id="route-points-status" class="route-points-status" role="status">No route points selected.</p>
-        <label class="field-label" for="route-mode">Travel mode</label>
-        <select id="route-mode"><option value="walk">Walking</option><option value="drive">Driving</option></select>
-        <label class="option-row"><input id="prefer-lit" type="checkbox"><span>Prefer streets tagged as lit</span></label>
-        <button id="draw-avoid-area" class="secondary-button" type="button">Draw an area to avoid</button>
-        <p class="small-help">Click and drag on the map. A red rectangle previews the area before you release to save it.</p>
-        <button id="find-route" class="action-button" type="button" disabled>Find route</button>
-        <div id="route-results" class="route-results" aria-live="polite"></div>
-      </section>
-      <section class="panel map-data-panel" aria-labelledby="layers-heading">
-        <div class="section-heading"><div><p class="eyebrow">MAP DATA</p><h2 id="layers-heading">Explore the area</h2></div><span class="live-dot" aria-hidden="true"></span></div>
-        <p class="muted">Turn on a layer to see what has been mapped. Missing data stays visible as a gap.</p>
-        <label class="layer-row"><input type="checkbox" data-layer="lighting-assets"><span class="swatch light-swatch"></span><span><strong>Lighting assets</strong><small>Recorded locations</small></span></label>
-        <label class="layer-row"><input type="checkbox" data-layer="footfall-counters"><span class="swatch footfall-swatch"></span><span><strong>Footfall counters</strong><small>Measured at these stations</small></span></label>
-        <label class="layer-row"><input type="checkbox" data-layer="street-segments"><span class="swatch street-swatch"></span><span><strong>Street information</strong><small>Path type and lighting tags</small></span></label>
-        <label class="layer-row"><input type="checkbox" data-layer="avoidance-areas"><span class="swatch avoid-swatch"></span><span><strong>Avoidance areas</strong><small>Areas marked for exclusion</small></span></label>
-        <p id="data-status" class="status" role="status">Loading mapped features…</p>
-      </section>
-      <section class="note" aria-label="How to interpret the map"><span class="note-icon" aria-hidden="true">i</span><p><strong>Map context, not a safety rating.</strong><br>Public records can be incomplete or out of date. A mapped light does not confirm it is working. Counter markers show station locations only. DCC data is used under CC BY; street data © OpenStreetMap contributors, ODbL.</p></section>
-      <footer>RouteWise Dublin <span>
-    </aside>
     <section class="map-region" aria-label="Interactive map of central Dublin">
       <div id="map" role="application" aria-label="Map. Use the zoom controls to explore."></div>
-      <div class="map-caption"><span class="caption-dot"></span><span>Central Dublin</span><span class="caption-separator">/</span><span id="zoom-label">Zoom 13</span></div>
-      <button id="recenter" class="recenter" type="button" aria-label="Return to central Dublin">⌖ <span>Recenter</span></button>
+      <div id="connection-status" class="connection-status" role="status" aria-live="polite" hidden></div>
+
+      <header class="map-topbar">
+        <a class="brand" href="/" aria-label="RouteWise Dublin home">
+          <span class="brand-mark" aria-hidden="true">R</span>
+          <span class="brand-copy"><span class="eyebrow">DUBLIN · CITY EXPLORER</span><strong>RouteWise</strong></span>
+        </a>
+        <div class="map-caption"><span class="caption-dot" aria-hidden="true"></span><span>Central Dublin</span><span class="caption-separator">/</span><span id="zoom-label">Zoom 13</span></div>
+      </header>
+
+      <aside class="planner panel" aria-label="Route planner">
+        <div class="planner-heading">
+          <span class="eyebrow">PLAN A JOURNEY</span>
+          <div class="planner-heading-actions">
+            <span class="planner-spark" aria-hidden="true">✳</span>
+            <button id="planner-toggle" class="panel-toggle planner-toggle" type="button" aria-controls="planner-fields" aria-expanded="true">Collapse</button>
+          </div>
+        </div>
+        <h1 id="route-heading">Pick your way across the city</h1>
+        <p class="muted planner-description">Choose two points on the map, then compare the routes and their mapped context.</p>
+        <div id="planner-fields" class="planner-fields">
+          <button id="set-route-points" class="action-button" type="button">Set route points</button>
+          <p id="route-points-status" class="route-points-status" role="status">No route points selected.</p>
+          <label class="field-label" for="route-mode">Travel mode</label>
+          <select id="route-mode"><option value="walk">Walking</option><option value="drive">Driving</option></select>
+          <label class="option-row"><input id="prefer-lit" type="checkbox"><span>Prefer streets tagged as lit</span></label>
+          <button id="draw-avoid-area" class="secondary-button" type="button">Draw an area to avoid</button>
+          <p class="small-help">Click and drag on the map. A red rectangle previews the area before you release to save it.</p>
+          <button id="find-route" class="find-button" type="button" disabled><span>Find routes</span><span aria-hidden="true">↗</span></button>
+        </div>
+      </aside>
+
+      <details class="layer-popover">
+        <summary aria-label="Open map layers"><span class="layer-glyph" aria-hidden="true">▤</span><span>Map layers</span></summary>
+        <section class="panel map-data-panel" aria-labelledby="layers-heading">
+          <div class="section-heading"><div><p class="eyebrow">MAP DATA</p><h2 id="layers-heading">Explore the area</h2></div><span class="live-dot" aria-hidden="true"></span></div>
+          <p class="muted">Turn on a layer to see what has been mapped. Missing data stays visible as a gap.</p>
+          <label class="layer-row"><input type="checkbox" data-layer="lighting-assets"><span class="swatch light-swatch"></span><span><strong>Lighting assets</strong><small>Recorded locations</small></span></label>
+          <label class="layer-row"><input type="checkbox" data-layer="footfall-counters"><span class="swatch footfall-swatch"></span><span><strong>Footfall counters</strong><small>Measured at these stations</small></span></label>
+          <label class="layer-row"><input type="checkbox" data-layer="street-segments"><span class="swatch street-swatch"></span><span><strong>Street information</strong><small>Path type and lighting tags</small></span></label>
+          <label class="layer-row"><input type="checkbox" data-layer="avoidance-areas"><span class="swatch avoid-swatch"></span><span><strong>Avoidance areas</strong><small>Areas marked for exclusion</small></span></label>
+          <p id="data-status" class="status" role="status">Loading mapped features…</p>
+          <p class="data-note"><strong>Map context, not a safety rating.</strong> Public records can be incomplete or out of date. A mapped light does not confirm it is working. Counter markers show station locations only. DCC data is used under CC BY; street data © OpenStreetMap contributors, ODbL.</p>
+        </section>
+      </details>
+
+      <button id="recenter" class="recenter" type="button" aria-label="Return to central Dublin"><span aria-hidden="true">⌖</span><span>Recenter</span></button>
+
+      <section class="comparison-tray" aria-labelledby="comparison-heading">
+        <div class="tray-topline">
+          <div class="tray-heading">
+            <p class="eyebrow">YOUR ROUTE OPTIONS</p>
+            <h2 id="comparison-heading">Compare the way there</h2>
+            <p id="selected-route-summary" class="selected-route-summary" aria-live="polite">Select points to see route options and Route Lens.</p>
+          </div>
+          <div class="tray-actions">
+            <p class="tray-hint">Select a route to see its mapped context on the map.</p>
+            <button id="tray-toggle" class="panel-toggle tray-toggle" type="button" aria-controls="tray-content" aria-expanded="false" aria-label="Show route options and Route Lens">Show routes</button>
+          </div>
+        </div>
+        <div id="tray-content" class="tray-content">
+          <div id="route-results" class="route-results" aria-live="polite"><p class="empty-routes">Your route options will appear here after you choose two points.</p></div>
+          <section id="route-lens" class="route-lens" aria-label="Route Lens" hidden>
+            <div class="lens-heading"><span class="lens-symbol" aria-hidden="true">✦</span><div><p class="eyebrow">ROUTE LENS · SELECTED ROUTE</p><h3 id="route-lens-route">Selected route</h3></div></div>
+            <p id="route-lens-explanation">Amber map markers show individual recorded lighting assets near this route. Select a marker to inspect its source record. A mapped location does not confirm that a light is working or that a route is safe.</p>
+            <div class="route-lens-key"><span class="route-lens-dot" aria-hidden="true"></span><span>Mapped lighting asset location within 20 m</span></div>
+          </section>
+        </div>
+      </section>
     </section>
   </main>
+  <script src="/static/js/connection-status.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="/static/js/map.js" defer></script>
+  <script src="/static/js/map.js?v=phone-panels-3" defer></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/service-worker.js").catch(error => {
+          console.error("RouteWise service worker registration failed:", error);
+        });
+      });
+    }
+  </script>
 </body>
 </html>
+
+
+
 
 
 

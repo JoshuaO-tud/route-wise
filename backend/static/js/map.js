@@ -9,16 +9,24 @@
   }).addTo(map);
 
   const styles = {
-    "lighting-assets": { pointToLayer: (_feature, latlng) => L.circleMarker(latlng, { radius: 5, color: "#b97922", weight: 1.5, fillColor: "#edbd68", fillOpacity: 0.9 }) },
-    "footfall-counters": { pointToLayer: (_feature, latlng) => L.circleMarker(latlng, { radius: 6, color: "#286da8", weight: 2, fillColor: "#77b8e8", fillOpacity: 0.95 }) },
-    "street-segments": { style: feature => ({ color: ["yes", "automatic"].includes(feature.properties?.lit_value) ? "#327d65" : "#9a9b8c", weight: 4, opacity: 0.8, lineCap: "round" }) },
-    "avoidance-areas": { style: { color: "#b76057", weight: 2, fillColor: "#d77f73", fillOpacity: 0.22 } }
+    "lighting-assets": { pointToLayer: (_feature, latlng) => L.circleMarker(latlng, { radius: 5, color: "#a85b10", weight: 1.5, fillColor: "#f2a13a", fillOpacity: 0.9 }) },
+    "footfall-counters": { pointToLayer: (_feature, latlng) => L.circleMarker(latlng, { radius: 6, color: "#1555a5", weight: 2, fillColor: "#58a1f0", fillOpacity: 0.95 }) },
+    "street-segments": { style: feature => ({ color: ["yes", "automatic"].includes(feature.properties?.lit_value) ? "#087c70" : "#8f9c99", weight: 4, opacity: 0.8, lineCap: "round" }) },
+    "avoidance-areas": { style: { color: "#c84743", weight: 2, fillColor: "#f07368", fillOpacity: 0.22 } }
   };
   const layers = new Map();
   const routeLayers = L.layerGroup().addTo(map);
+  const routeLensLayer = L.layerGroup().addTo(map);
+  const routeLensPanel = document.getElementById("route-lens");
   const status = document.getElementById("data-status");
   const pointStatus = document.getElementById("route-points-status");
   const findButton = document.getElementById("find-route");
+  const plannerPanel = document.querySelector(".planner");
+  const plannerToggle = document.getElementById("planner-toggle");
+  const comparisonTray = document.querySelector(".comparison-tray");
+  const trayToggle = document.getElementById("tray-toggle");
+  const selectedRouteSummary = document.getElementById("selected-route-summary");
+  const phoneLayout = window.matchMedia("(max-width: 760px)");
   const setPointsButton = document.getElementById("set-route-points");
   const drawAvoidButton = document.getElementById("draw-avoid-area");
   const apiPaths = { "lighting-assets": "/api/lighting-assets/", "footfall-counters": "/api/footfall-counters/", "street-segments": "/api/street-segments/", "avoidance-areas": "/api/avoidance-areas/" };
@@ -28,9 +36,53 @@
   let avoidLayers = [];
   let pickingRoute = false;
   let drawingAvoid = false;
+  let routeOptionCount = 0;
   let dragStart = null;
+
+  function setPlannerExpanded(expanded) {
+    const collapsed = phoneLayout.matches && !expanded;
+    plannerPanel.classList.toggle("is-collapsed", collapsed);
+    plannerToggle.setAttribute("aria-expanded", String(!collapsed));
+    plannerToggle.textContent = collapsed ? "Plan a route" : "Collapse";
+  }
+
+  function setTrayExpanded(expanded) {
+    const collapsed = phoneLayout.matches && !expanded;
+    comparisonTray.classList.toggle("is-collapsed", collapsed);
+    trayToggle.setAttribute("aria-expanded", String(!collapsed));
+    trayToggle.textContent = collapsed ? "Show routes" : "Hide routes";
+    trayToggle.setAttribute("aria-label", collapsed ? "Show route options and Route Lens" : "Hide route options and Route Lens");
+  }
+
+  function syncResponsivePanels() {
+    const isPhone = phoneLayout.matches;
+    const hasRoutes = document.body.classList.contains("route-ready");
+    plannerPanel.classList.toggle("is-collapsed", isPhone && hasRoutes);
+    comparisonTray.classList.toggle("is-collapsed", isPhone);
+    plannerToggle.setAttribute("aria-expanded", String(!isPhone || !hasRoutes));
+    plannerToggle.textContent = isPhone && hasRoutes ? "Plan a route" : "Collapse";
+    trayToggle.setAttribute("aria-expanded", String(!isPhone));
+    trayToggle.textContent = isPhone ? "Show routes" : "Hide routes";
+    trayToggle.setAttribute("aria-label", "Show route options and Route Lens");
+  }
+
+  plannerToggle.addEventListener("click", () => {
+    const expand = plannerPanel.classList.contains("is-collapsed");
+    if (expand) setTrayExpanded(false);
+    setPlannerExpanded(expand);
+  });
+
+  trayToggle.addEventListener("click", () => {
+    const expand = comparisonTray.classList.contains("is-collapsed");
+    if (expand) setPlannerExpanded(false);
+    setTrayExpanded(expand);
+  });
+
+  phoneLayout.addEventListener("change", syncResponsivePanels);
+
   let lastDragPoint = null;
   let draftRectangle = null;
+
 
   function popup(feature, layer) {
     const props = feature.properties || {};
@@ -60,11 +112,15 @@
 
   Promise.all(Object.entries(apiPaths).map(([name, path]) => loadLayer(name, path, styles[name])))
     .then(counts => {
-      document.querySelectorAll("[data-layer]").forEach(input => input.addEventListener("change", () => {
-        const layer = layers.get(input.dataset.layer);
-        if (layer && input.checked) layer.addTo(map);
-        else if (layer) map.removeLayer(layer);
-      }));
+      document.querySelectorAll("[data-layer]").forEach(input => {
+        const syncLayerVisibility = () => {
+          const layer = layers.get(input.dataset.layer);
+          if (layer && input.checked) layer.addTo(map);
+          else if (layer) map.removeLayer(layer);
+        };
+        input.addEventListener("change", syncLayerVisibility);
+        syncLayerVisibility();
+      });
       const loaded = counts.filter(count => count !== null).length;
       const total = counts.reduce((sum, count) => sum + (count || 0), 0);
       status.textContent = loaded === counts.length ? `${total} mapped features available across ${loaded} layers.` : `Some map data could not be loaded (${loaded} of ${counts.length} layers).`;
@@ -87,15 +143,23 @@
   }
 
   function clearRoutePoints() {
+    document.body.classList.remove("route-ready");
+    routeOptionCount = 0;
+    selectedRouteSummary.textContent = "Select points to see route options and Route Lens."; 
+    setPlannerExpanded(true);
+    setTrayExpanded(false);
     routePoints = [];
     pointMarkers.forEach(marker => map.removeLayer(marker));
     pointMarkers = [];
     routeLayers.clearLayers();
+    clearRouteLens();
     document.getElementById("route-results").replaceChildren();
     refreshPointStatus();
   }
 
   setPointsButton.addEventListener("click", event => {
+    setPlannerExpanded(true);
+    setTrayExpanded(false);
     pickingRoute = !pickingRoute;
     drawingAvoid = false;
     removeDraftRectangle();
@@ -107,6 +171,8 @@
   });
 
   drawAvoidButton.addEventListener("click", event => {
+    setPlannerExpanded(true);
+    setTrayExpanded(false);
     if (!drawingAvoid && avoidPolygons.length >= 3) {
       refreshPointStatus("You can add up to three avoid areas. Find a route or change your selected areas.");
       return;
@@ -172,6 +238,11 @@
     if (!pickingRoute) return;
     const point = [event.latlng.lat, event.latlng.lng];
     if (routePoints.length >= 2) {
+      document.body.classList.remove("route-ready");
+      routeOptionCount = 0;
+      selectedRouteSummary.textContent = "Select points to see route options and Route Lens."; 
+      setPlannerExpanded(true);
+      setTrayExpanded(false);
       routePoints = [];
       pointMarkers.forEach(marker => map.removeLayer(marker));
       pointMarkers = [];
@@ -188,11 +259,72 @@
     }
   });
 
+  function clearRouteLens() {
+    routeLensLayer.clearLayers();
+    routeLensPanel.hidden = true;
+  }
+
+  // route lens map lights
+  function selectRouteResult(route, layer, card) {
+    routeLayers.eachLayer(item => item.setStyle({ weight: 4, opacity: 0.45 }));
+    layer.setStyle({ weight: 7, opacity: 1 });
+    document.querySelectorAll(".route-result-card").forEach(candidate => {
+      const selected = candidate === card;
+      candidate.classList.toggle("is-selected", selected);
+      candidate.setAttribute("aria-pressed", String(selected));
+    });
+    map.fitBounds(layer.getBounds(), { padding: [35, 35] });
+
+    const assets = route.evidence.nearby_lighting_assets || [];
+    selectedRouteSummary.textContent = routeOptionCount + (routeOptionCount === 1 ? " route · " : " routes · ")
+      + route.label + " · " + route.distance_km + " km · " + Math.round(route.duration_min) + " min"
+      + " · Route Lens: " + assets.length + " mapped lighting records";
+    const features = assets.map(asset => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: asset.coordinates },
+      properties: asset
+    }));
+    routeLensLayer.clearLayers();
+    L.geoJSON({ type: "FeatureCollection", features }, {
+      pointToLayer: (_feature, latlng) => L.circleMarker(latlng, {
+        radius: 6, color: "#fffdf7", weight: 2, fillColor: "#d58a27", fillOpacity: 1
+      }),
+      onEachFeature: (feature, marker) => {
+        const properties = feature.properties;
+        const content = document.createElement("div");
+        const title = document.createElement("p");
+        title.className = "feature-title";
+        title.textContent = properties.asset_type || "Lighting asset";
+        const source = document.createElement("p");
+        source.className = "feature-meta";
+        source.textContent = `Source record: ${properties.source_id}`;
+        content.append(title, source);
+        if (properties.source_updated) {
+          const updated = document.createElement("p");
+          updated.className = "feature-meta";
+          updated.textContent = `Source updated: ${properties.source_updated}`;
+          content.append(updated);
+        }
+        marker.bindPopup(content);
+      }
+    }).addTo(routeLensLayer);
+
+    document.getElementById("route-lens-route").textContent = route.label;
+    document.getElementById("route-lens-explanation").textContent = assets.length
+      ? `Amber map markers show ${assets.length} recorded lighting asset locations within 20 m of this route. Select a marker to inspect its source record. A mapped location does not confirm that a light is working or that a route is safe.`
+      : "No mapped lighting asset records were found within 20 m of this route. That is a data gap, not proof that no lights are present.";
+    routeLensPanel.hidden = false;
+    if (phoneLayout.matches) setTrayExpanded(false);
+  }
+
   function showRouteResult(route, layer) {
     const results = document.getElementById("route-results");
     const card = document.createElement("article");
+    card.style.setProperty("--route-color", ["#087c70", "#ef7656", "#6558c9"][document.querySelectorAll(".route-result-card").length % 3]);
     card.className = "route-result-card";
     card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-pressed", "false");
     const title = document.createElement("strong");
     title.textContent = route.label;
     const stats = document.createElement("p");
@@ -202,21 +334,31 @@
     const unknownPct = evidence.route_length_m ? Math.round(data.unknown_or_unmapped_m / evidence.route_length_m * 100) : 100;
     const context = document.createElement("p");
     context.textContent = `${Math.round(data.tagged_lit_m)} m tagged lit · ${unknownPct}% unknown or unmapped`;
+    const nearbyLights = document.createElement("p");
+    const lightCount = evidence.lighting_assets_within_buffer ?? 0;
+    const lightBuffer = evidence.buffer_m ?? 20;
+    nearbyLights.textContent = `${lightCount} mapped light asset location(s) within ${lightBuffer} m; operation is not confirmed.`;
     const note = document.createElement("small");
     note.textContent = evidence.avoidance_intersections.length ? `Crosses ${evidence.avoidance_intersections.length} mapped avoidance area(s).` : "No mapped avoidance areas intersect this route.";
-    card.append(title, stats, context, note);
-    card.addEventListener("click", () => {
-      routeLayers.eachLayer(item => item.setStyle({ weight: 4, opacity: 0.65 }));
-      layer.setStyle({ weight: 7, opacity: 1 });
-      map.fitBounds(layer.getBounds(), { padding: [35, 35] });
+    card.append(title, stats, context, nearbyLights, note);
+    const select = () => selectRouteResult(route, layer, card);
+    card.addEventListener("click", select);
+    card.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        select();
+      }
     });
     results.append(card);
+    return card;
   }
 
   findButton.addEventListener("click", async () => {
+    setTrayExpanded(false);
     const results = document.getElementById("route-results");
     results.replaceChildren();
     routeLayers.clearLayers();
+    clearRouteLens();
     findButton.disabled = true;
     findButton.textContent = "Finding routes…";
     refreshPointStatus("Searching for routes…");
@@ -234,26 +376,39 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "No route is available for those points. Try different locations or a smaller avoid area.");
       if (!Array.isArray(data.routes) || data.routes.length === 0) throw new Error("No route is available for those points. Try different locations or a smaller avoid area.");
-      data.routes.forEach((route, index) => {
-        const layer = L.geoJSON(route.geometry, { style: { color: index === 0 ? "#176b57" : "#548da0", weight: 4, opacity: 0.7, dashArray: index === 0 ? null : "7 7" } }).addTo(routeLayers);
-        showRouteResult(route, layer);
+      routeOptionCount = data.routes.length;
+      const routeChoices = data.routes.map((route, index) => {
+        const layer = L.geoJSON(route.geometry, { style: { color: ["#087c70", "#ef7656", "#6558c9"][index % 3], weight: 5, opacity: 0.9, lineCap: "round", dashArray: index === 0 ? null : "9 7" } }).addTo(routeLayers);
+        const card = showRouteResult(route, layer);
+        return { route, layer, card };
       });
-      refreshPointStatus(`${data.routes.length} route${data.routes.length === 1 ? "" : "s"} found. Select a result to focus it on the map.`);
+      if (routeChoices[0]) selectRouteResult(routeChoices[0].route, routeChoices[0].layer, routeChoices[0].card);
+      refreshPointStatus(`${data.routes.length} route${data.routes.length === 1 ? "" : "s"} found. Select a route to view its mapped context.`);      document.body.classList.add("route-ready");
+      setPlannerExpanded(false);
+      setTrayExpanded(false);
     } catch (error) {
       const message = document.createElement("p");
       message.className = "route-error";
       message.textContent = error.message;
       results.append(message);
       refreshPointStatus(error.message);
+      document.body.classList.remove("route-ready");
+      setPlannerExpanded(false);
+      setTrayExpanded(true);
     } finally {
-      findButton.textContent = "Find route";
+      findButton.textContent = "Find routes";
       findButton.disabled = routePoints.length !== 2;
     }
   });
 
   document.getElementById("recenter").addEventListener("click", () => map.setView(origin, 13));
   map.on("zoomend", () => { document.getElementById("zoom-label").textContent = `Zoom ${map.getZoom()}`; });
+  syncResponsivePanels();
   refreshPointStatus();
 })();
+
+
+
+
 
 

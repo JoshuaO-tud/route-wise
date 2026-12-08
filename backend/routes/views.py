@@ -1,7 +1,10 @@
 import os
+from pathlib import Path
 
 import requests
+from django.http import FileResponse
 from django.shortcuts import render
+from django.views.decorators.http import require_GET
 from django.contrib.gis.db.models import GeometryField
 from django.contrib.gis.db.models.functions import Intersection, Length, Transform
 from django.contrib.gis.geos import LineString
@@ -44,11 +47,16 @@ class AvoidanceAreaViewSet(StaffManagedSpatialViewSet):
     queryset = AvoidanceArea.objects.all()
     serializer_class = AvoidanceAreaSerializer
 
-
+# route lens find lights
 def _route_evidence(route, buffer_m=20):
     route_metric = route.clone()
     route_metric.transform(2157)
-    nearby_lights = LightingAsset.objects.annotate(location_metric=Transform("location", 2157)).filter(location_metric__dwithin=(route_metric, D(m=buffer_m))).count()
+    nearby_lights = list(
+        LightingAsset.objects.annotate(location_metric=Transform("location", 2157))
+        .filter(location_metric__dwithin=(route_metric, D(m=buffer_m)))
+        .only("source_id", "asset_type", "location", "source_updated")
+        .order_by("source_id")
+    )
     avoidance_intersections = list(AvoidanceArea.objects.filter(boundary__intersects=route).values("id", "name", "category").order_by("name", "id"))
     segments = StreetSegment.objects.annotate(geometry_metric=Transform("geometry", 2157)).filter(geometry_metric__intersects=route_metric).annotate(
         overlap=Intersection("geometry_metric", Value(route_metric, output_field=GeometryField(srid=2157))),
@@ -61,7 +69,16 @@ def _route_evidence(route, buffer_m=20):
     route_length_m = route_metric.length
     return {
         "buffer_m": buffer_m,
-        "lighting_assets_within_buffer": nearby_lights,
+        "lighting_assets_within_buffer": len(nearby_lights),
+        "nearby_lighting_assets": [
+            {
+                "source_id": asset.source_id,
+                "asset_type": asset.asset_type,
+                "coordinates": [asset.location.x, asset.location.y],
+                "source_updated": asset.source_updated.isoformat() if asset.source_updated else None,
+            }
+            for asset in nearby_lights
+        ],
         "avoidance_intersections": avoidance_intersections,
         "route_length_m": round(route_length_m, 1),
         "mapped_lighting_tag_length_m": {
@@ -166,3 +183,12 @@ def map_home(request):
 
 
 
+
+
+@require_GET
+def service_worker(request):
+    script_path = Path(__file__).resolve().parent.parent / "static" / "service-worker.js"
+    response = FileResponse(script_path.open("rb"), content_type="application/javascript")
+    response["Service-Worker-Allowed"] = "/"
+    response["Cache-Control"] = "no-cache"
+    return response
